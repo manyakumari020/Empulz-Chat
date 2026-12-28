@@ -74,7 +74,7 @@ export function WorkspaceShell() {
 
     const restState = { ...rawState };
     delete restState.offerPasskey;
-    navigate(location.pathname + location.search, {
+    void navigate(location.pathname + location.search, {
       replace: true,
       state: Object.keys(restState).length > 0 ? restState : null,
     });
@@ -377,7 +377,7 @@ export function WorkspaceShell() {
         clearWorkspaceCache(workspaceId);
         void queryClient.invalidateQueries({ queryKey: workspaceKeys.all });
         showToast("Workspace is unavailable or access was removed", "error");
-        navigate("/", { replace: true });
+        void navigate("/", { replace: true });
       }
       return;
     }
@@ -385,7 +385,7 @@ export function WorkspaceShell() {
     if (workspacesQuery.isSuccess && !activeWorkspace) {
       clearWorkspaceCache(workspaceId);
       showToast("Workspace not found or access denied", "error");
-      navigate("/", { replace: true });
+      void navigate("/", { replace: true });
       return;
     }
 
@@ -396,10 +396,10 @@ export function WorkspaceShell() {
           clearWorkspaceCache(workspaceId);
           void queryClient.invalidateQueries({ queryKey: workspaceKeys.all });
           showToast("You no longer have access to that workspace", "error");
-          navigate("/", { replace: true });
+          void navigate("/", { replace: true });
         } else if (err.statusCode === 404) {
           showToast("Channel not found or you are not a member", "error");
-          navigate(`/w/${workspaceId}`, { replace: true });
+          void navigate(`/w/${workspaceId}`, { replace: true });
         }
       }
     }
@@ -516,7 +516,7 @@ export function WorkspaceShell() {
                   }
                   setLastWorkspaceId(ws.id);
                   setMobileSidebarOpen(false);
-                  navigate(`/w/${ws.id}`);
+                  void navigate(`/w/${ws.id}`);
                 }}
                 aria-current={isActive ? "page" : undefined}
                 className={`px-2.5 min-h-[36px] rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
@@ -567,11 +567,6 @@ export function WorkspaceShell() {
         {/* Zone 2: Navigation Sidebar (Off-canvas drawer <1024px, inline >=1024px) */}
         <div
           data-testid="responsive-sidebar-container"
-          onClick={(e) => {
-            if ((e.target as HTMLElement).closest("a[href]")) {
-              setMobileSidebarOpen(false);
-            }
-          }}
           className={`fixed inset-y-0 left-0 z-40 w-full sm:w-[280px] max-w-full flex h-full shrink-0 responsive-drawer-transition transition-transform duration-150 ease-out pt-[var(--safe-top)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] lg:static lg:z-auto lg:w-auto lg:pt-0 lg:pb-0 lg:pl-0 lg:translate-x-0 lg:pointer-events-auto ${
             mobileSidebarOpen
               ? "translate-x-0 pointer-events-auto"
@@ -720,7 +715,7 @@ export function WorkspaceShell() {
                             variant="primary"
                             onClick={() => {
                               setMainNavFilter("channel");
-                              navigate(`/w/${workspaceId}/c/${item.channelId}`);
+                              void navigate(`/w/${workspaceId}/c/${item.channelId}`);
                             }}
                           >
                             Open →
@@ -842,7 +837,7 @@ export function WorkspaceShell() {
                             onClick={() => {
                               triggerJumpHighlight(item.messageId);
                               setMainNavFilter("channel");
-                              navigate(`/w/${workspaceId}/c/${item.channelId}`);
+                              void navigate(`/w/${workspaceId}/c/${item.channelId}`);
                             }}
                           >
                             Jump to message →
@@ -874,7 +869,7 @@ export function WorkspaceShell() {
                 onShowInChat={(item) => {
                   triggerJumpHighlight(item.messageId);
                   setMainNavFilter("channel");
-                  navigate(`/w/${item.workspaceId}/c/${item.channelId}`);
+                  void navigate(`/w/${item.workspaceId}/c/${item.channelId}`);
                 }}
               />
             ) : mainNavFilter === "meetings" ? (
@@ -1008,7 +1003,7 @@ export function WorkspaceShell() {
                   <SavedItemsDrawer
                     workspaceId={workspaceId}
                     onJumpToMessage={(targetChannelId, targetMessageId) => {
-                      navigate(`/w/${workspaceId}/c/${targetChannelId}`);
+                      void navigate(`/w/${workspaceId}/c/${targetChannelId}`);
                       useUiStore.getState().triggerJumpHighlight(targetMessageId);
                     }}
                     onClose={() => setSavedItemsOpen(false)}
@@ -1041,7 +1036,7 @@ export function WorkspaceShell() {
           joinedChannels={channels.filter((c) => c.isMember)}
           members={membersQuery.data ?? []}
           onSelectChannel={(targetChannelId, targetMessageId) => {
-            navigate(`/w/${workspaceId}/c/${targetChannelId}`);
+            void navigate(`/w/${workspaceId}/c/${targetChannelId}`);
             if (targetMessageId) {
               useUiStore.getState().triggerJumpHighlight(targetMessageId);
             }

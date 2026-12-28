@@ -13,6 +13,7 @@ export default tseslint.config(
       "**/drizzle/meta/**",
       "**/public/**",
       "Empulz changes/**",
+      ".github/modernize/.runtime/**",
     ],
   },
   js.configs.recommended,

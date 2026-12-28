@@ -175,6 +175,7 @@ function Modal({
             {title}
           </h2>
           <button
+            type="button"
             onClick={close}
             aria-label="Close dialog"
             className="grid size-11 shrink-0 place-items-center rounded-full bg-[#f9e4d3] text-2xl hover:bg-[#fbd6b9]"
@@ -299,6 +300,7 @@ export function LandingView() {
                 {menus.map((item) => (
                   <div key={item.name} className="relative">
                     <button
+                      type="button"
                       id={`nav-${item.name}`}
                       onClick={() => setMenu(menu === item.name ? "" : item.name)}
                       aria-expanded={menu === item.name}
@@ -316,6 +318,7 @@ export function LandingView() {
                     >
                       {item.items.map((link) => (
                         <button
+                          type="button"
                           key={link.label}
                           onClick={() => open(link.target)}
                           className="block min-h-11 w-full rounded-xl px-3 text-left text-sm hover:bg-[#ffe8d5] desk:min-h-[62px] desk:text-[21px]"
@@ -327,6 +330,7 @@ export function LandingView() {
                   </div>
                 ))}
                 <button
+                  type="button"
                   onClick={() => open("pricing")}
                   className="min-h-11 rounded font-medium-face hover:text-[#a33200] desk:min-h-[84px] desk:text-[17.11px]"
                 >
@@ -400,6 +404,7 @@ export function LandingView() {
               >
                 {features.map((item, i) => (
                   <button
+                    type="button"
                     key={item.name}
                     onClick={() => open(i === 3 ? "ai" : `feature-${i}`)}
                     className={`lift relative flex min-h-24 flex-col items-center justify-center rounded-2xl px-1 text-center leading-tight text-[#1b1411] hover:bg-white/45 desk:rounded-[36px] ${i === 4 ? "col-span-2 sm:col-span-1" : "desk:before:absolute desk:before:top-[29.86px] desk:before:right-0 desk:before:h-[89.569px] desk:before:w-[1.148px] desk:before:bg-[#e9b98f]"}`}
@@ -539,6 +544,7 @@ export function LandingView() {
                   <div className="flex flex-wrap gap-1">
                     {channels.map((item) => (
                       <button
+                        type="button"
                         key={item}
                         onClick={() => {
                           setChannel(item);
@@ -559,6 +565,7 @@ export function LandingView() {
                     <h3 className="font-semibold"># {channel}</h3>
                     <div className="flex gap-1">
                       <button
+                        type="button"
                         onClick={() =>
                           setNote(
                             note ? "" : "Meeting preview: live audio and video are not connected.",
@@ -569,6 +576,7 @@ export function LandingView() {
                         Meeting
                       </button>
                       <button
+                        type="button"
                         onClick={() => open(view === "ai" ? "workspace" : "ai")}
                         aria-pressed={view === "ai"}
                         className="min-h-11 rounded-lg px-2 text-sm font-semibold text-[#f3c4ff] hover:bg-[#4a3a37]"
@@ -598,6 +606,7 @@ export function LandingView() {
                         {message.file && (
                           <div className="mt-2 flex flex-wrap gap-2">
                             <button
+                              type="button"
                               onClick={() =>
                                 setNote(
                                   `Sample attachment · ${message.file} · 12.4 MB. No download is included in this demo.`,
@@ -608,6 +617,7 @@ export function LandingView() {
                               {message.file}
                             </button>
                             <button
+                              type="button"
                               aria-pressed={reacted}
                               aria-label="Add a plus-one reaction"
                               onClick={() => setReacted(!reacted)}
@@ -626,6 +636,7 @@ export function LandingView() {
                       <div className="flex flex-wrap gap-1.5">
                         {["Summarise", "Action items", "Find files"].map((label, i) => (
                           <button
+                            type="button"
                             key={label}
                             aria-pressed={ai === i}
                             onClick={() => setAi(i)}
@@ -660,6 +671,7 @@ export function LandingView() {
                       className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#806052] bg-[#332625] px-2 text-sm placeholder:text-[#e4c4b5]"
                     />
                     <button
+                      type="submit"
                       disabled={!draft.trim()}
                       className="min-h-11 rounded-lg bg-[#ffae68] px-3 text-sm font-semibold text-[#2d1206] hover:bg-[#ffc18b] disabled:bg-[#dad0ca]"
                     >

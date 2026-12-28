@@ -355,20 +355,19 @@ export async function buildApp(
           .filter(Boolean)
       : []),
   ];
+  const allowedOriginMatchers = allowedOrigins.map((pattern) => {
+    if (!pattern.includes("*")) {
+      return (origin: string) => pattern === origin;
+    }
+    const escaped = pattern
+      .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, "[a-zA-Z0-9-]+");
+    const regex = new RegExp(`^${escaped}$`);
+    return (origin: string) => regex.test(origin);
+  });
 
   const isOriginAllowed = (origin: string): boolean => {
-    for (const pattern of allowedOrigins) {
-      if (pattern === origin) return true;
-      if (pattern.includes("*")) {
-        const escaped = pattern
-          .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
-          .replace(/\*/g, "[a-zA-Z0-9-]+");
-        if (new RegExp(`^${escaped}$`).test(origin)) {
-          return true;
-        }
-      }
-    }
-    return false;
+    return allowedOriginMatchers.some((matches) => matches(origin));
   };
 
   // CORS: allow WEB_ORIGIN and configured CORS_ORIGIN entries, credentials true, no wildcard

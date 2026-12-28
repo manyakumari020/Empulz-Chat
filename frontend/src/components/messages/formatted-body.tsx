@@ -72,8 +72,13 @@ function renderTextWithHighlights(
 function FencedCodeBlock({ language, code }: { language?: string; code: string }) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = () => {
-    void navigator.clipboard?.writeText(code);
+  const handleCopy = async () => {
+    if (!navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      return;
+    }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   };

@@ -40,7 +40,7 @@ export function OutOfOfficeCard() {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         const data = await apiClient<OutOfOfficeResponse>("/users/me/out-of-office");
         if (cancelled) return;

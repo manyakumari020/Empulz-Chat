@@ -35,7 +35,10 @@ function toNanoString(ms: number): string {
  * Falls back to static no-op spans when OTEL_EXPORTER_OTLP_ENDPOINT is unset.
  */
 export function createTracer(options: CreateTracerOptions = {}): Tracer {
-  const endpoint = options.endpoint?.trim().replace(/\/+$/, "");
+  const trimmedEndpoint = options.endpoint?.trim();
+  let endpointEnd = trimmedEndpoint?.length ?? 0;
+  while (endpointEnd > 0 && trimmedEndpoint?.[endpointEnd - 1] === "/") endpointEnd -= 1;
+  const endpoint = trimmedEndpoint?.slice(0, endpointEnd);
   if (!endpoint) {
     return {
       enabled: false,

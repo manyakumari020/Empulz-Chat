@@ -63,7 +63,7 @@ export function DeleteAccountCard() {
       queryClient.clear();
       setIsDialogOpen(false);
       showToast(res.message || "Your account has been permanently deleted.");
-      navigate("/login", { replace: true });
+      void navigate("/login", { replace: true });
     } catch (err) {
       const formatted = formatAuthErrorMessage(err);
       setFormError(formatted);

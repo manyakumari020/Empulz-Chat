@@ -119,8 +119,9 @@ async function writeStorageBytes(
   if (path.dirname(filePath) !== dir) {
     throw new Error("Invalid storageKey path");
   }
-  await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(filePath, params.body);
+  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") await fs.chmod(dir, 0o700);
+  await fs.writeFile(filePath, params.body, { mode: 0o600 });
   await fs.writeFile(
     `${filePath}.meta.json`,
     JSON.stringify({
@@ -128,7 +129,7 @@ async function writeStorageBytes(
       fileName: params.fileName,
       size: params.body.byteLength,
     }),
-    "utf8",
+    { encoding: "utf8", mode: 0o600 },
   );
 }
 

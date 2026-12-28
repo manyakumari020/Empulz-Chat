@@ -99,7 +99,7 @@ export function SignupView() {
 
       setAuth(data.accessToken, data.user);
       const destination = sanitizeNext(nextParam);
-      navigate(destination, { replace: true });
+      void navigate(destination, { replace: true });
     } catch (err) {
       setFormError(formatAuthErrorMessage(err));
     } finally {

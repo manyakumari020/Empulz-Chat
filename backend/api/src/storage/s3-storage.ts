@@ -54,7 +54,10 @@ function isNotFoundS3Error(err: unknown): boolean {
  * (`https://<project-ref>.supabase.co/storage/v1/s3`) with path-style URLs for custom endpoints.
  */
 export function buildS3ClientConfig(config: S3StorageConfig) {
-  const endpoint = config.endpoint?.trim().replace(/\/+$/, "");
+  const trimmedEndpoint = config.endpoint?.trim();
+  let endpointEnd = trimmedEndpoint?.length ?? 0;
+  while (endpointEnd > 0 && trimmedEndpoint?.[endpointEnd - 1] === "/") endpointEnd -= 1;
+  const endpoint = trimmedEndpoint?.slice(0, endpointEnd);
   return {
     region: config.region ?? "auto",
     ...(endpoint

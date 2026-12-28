@@ -223,7 +223,8 @@ export function createLocalStorageService(params: {
         throw new Error("Invalid storageKey");
       }
 
-      await fsp.mkdir(storageDir, { recursive: true });
+      await fsp.mkdir(storageDir, { recursive: true, mode: 0o700 });
+      if (process.platform !== "win32") await fsp.chmod(storageDir, 0o700);
       const tmpPath = `${targetPath}.${crypto.randomUUID()}.part`;
       const maxAllowed = Math.min(payload.fileSize, MAX_ATTACHMENT_SIZE_BYTES);
       let bytesWritten = 0;
@@ -239,7 +240,7 @@ export function createLocalStorageService(params: {
         },
       });
 
-      const writeStream = fs.createWriteStream(tmpPath, { flags: "wx" });
+      const writeStream = fs.createWriteStream(tmpPath, { flags: "wx", mode: 0o600 });
       try {
         await pipeline(stream, limiter, writeStream);
         if (bytesWritten <= 0) {
@@ -251,7 +252,10 @@ export function createLocalStorageService(params: {
           fileName: payload.fileName,
           size: bytesWritten,
         };
-        await fsp.writeFile(`${targetPath}.meta.json`, JSON.stringify(meta), "utf8");
+        await fsp.writeFile(`${targetPath}.meta.json`, JSON.stringify(meta), {
+          encoding: "utf8",
+          mode: 0o600,
+        });
         return { bytesWritten };
       } catch (err) {
         await fsp.unlink(tmpPath).catch(() => undefined);
@@ -264,17 +268,21 @@ export function createLocalStorageService(params: {
       if (!targetPath) {
         throw new Error("Invalid storageKey");
       }
-      await fsp.mkdir(storageDir, { recursive: true });
+      await fsp.mkdir(storageDir, { recursive: true, mode: 0o700 });
+      if (process.platform !== "win32") await fsp.chmod(storageDir, 0o700);
       const tmpPath = `${targetPath}.${crypto.randomUUID()}.part`;
       try {
-        await fsp.writeFile(tmpPath, body);
+        await fsp.writeFile(tmpPath, body, { mode: 0o600 });
         await fsp.rename(tmpPath, targetPath);
         const meta: StoredFileMeta = {
           mimeType,
           fileName,
           size: body.byteLength,
         };
-        await fsp.writeFile(`${targetPath}.meta.json`, JSON.stringify(meta), "utf8");
+        await fsp.writeFile(`${targetPath}.meta.json`, JSON.stringify(meta), {
+          encoding: "utf8",
+          mode: 0o600,
+        });
         return { bytesWritten: body.byteLength };
       } catch (err) {
         await fsp.unlink(tmpPath).catch(() => undefined);

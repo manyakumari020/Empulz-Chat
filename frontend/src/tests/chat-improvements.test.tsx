@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MessageComposer } from "../components/messages/message-composer";
 import { MessageList } from "../components/messages/message-list";
@@ -90,6 +90,26 @@ describe("New message popup", () => {
     expect(screen.getByText("Hello team")).toBeInTheDocument();
   });
 
+  it("dismisses a popup and navigates to its message channel when selected", async () => {
+    function LocationProbe() {
+      return <div data-testid="location">{useLocation().pathname}</div>;
+    }
+
+    queryClient.setQueryData(prefKey, { level: "all", mutedUntil: null });
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route path="*" element={<><MessagePopups /><LocationProbe /></>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await act(() => showIncomingMessagePopup("ws-1", "ch-1", message, "u-1"));
+
+    fireEvent.click(screen.getByText("Hello team").closest("button")!);
+    expect(await screen.findByTestId("location")).toHaveTextContent("/w/ws-1/c/ch-1");
+    expect(useUiStore.getState().messagePopups).toHaveLength(0);
+  });
+
   it("stays quiet for muted and mentions-only channels", async () => {
     queryClient.setQueryData(prefKey, { level: "muted", mutedUntil: null });
     await showIncomingMessagePopup("ws-1", "ch-1", message, "u-1");
@@ -102,6 +122,18 @@ describe("New message popup", () => {
 
   it("never reveals a one-time message", () => {
     expect(getMessagePreview({ ...message, isOneTimeView: true })).toBe("Sent a one-time message");
+  });
+
+  it("removes indented markdown list prefixes without joining across lines", () => {
+    expect(getMessagePreview({ ...message, body: "  -\tfirst item\n  2.\tsecond item" })).toBe(
+      "first item second item",
+    );
+  });
+
+  it("strips supported heading and quote prefixes while keeping invalid ordered markers", () => {
+    expect(getMessagePreview({ ...message, body: "### heading\n> quote\n12 nope\n4. list" })).toBe(
+      "heading quote 12 nope list",
+    );
   });
 });
 

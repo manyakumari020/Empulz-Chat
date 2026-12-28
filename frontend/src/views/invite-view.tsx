@@ -60,7 +60,7 @@ export function InviteView() {
       clearPendingInviteToken();
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.all, refetchType: "all" });
       setLastWorkspaceId(res.workspaceId);
-      navigate(`/w/${res.workspaceId}`, { replace: true });
+      void navigate(`/w/${res.workspaceId}`, { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.statusCode === 429) {
         setError(

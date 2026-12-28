@@ -169,17 +169,22 @@ describe("MessageList inline role pill", () => {
 
       expect(toolbar).toHaveClass("opacity-0");
       expect(toolbar).toHaveClass("pointer-events-none");
+      expect(msgRow).not.toHaveAttribute("tabindex");
 
-      // Tap message row -> toolbar becomes visible and interactive
-      fireEvent.click(msgRow);
+      fireEvent.touchEnd(msgRow);
       expect(toolbar).toHaveClass("opacity-100");
       expect(toolbar).toHaveClass("pointer-events-auto");
-      fireEvent.click(within(toolbar).getByRole("button", { name: "More actions" }));
+
+      const moreActions = within(toolbar).getByRole("button", { name: "More actions" });
+      fireEvent.focus(moreActions);
+      expect(toolbar).toHaveClass("opacity-100");
+      expect(toolbar).toHaveClass("pointer-events-auto");
+      fireEvent.click(moreActions);
       expect(screen.getByRole("menuitem", { name: "Message info" })).toBeInTheDocument();
-      fireEvent.click(within(toolbar).getByRole("button", { name: "More actions" }));
+      fireEvent.click(moreActions);
 
       // Tap again -> toolbar hides
-      fireEvent.click(msgRow);
+      fireEvent.touchEnd(msgRow);
       expect(toolbar).toHaveClass("opacity-0");
       expect(toolbar).toHaveClass("pointer-events-none");
     } finally {

@@ -297,12 +297,12 @@ export function WorkspaceSettingsView() {
         clearWorkspaceCache(workspaceId);
         void queryClient.invalidateQueries({ queryKey: workspaceKeys.all });
         showToast("Workspace unavailable or access removed", "error");
-        navigate("/", { replace: true });
+        void navigate("/", { replace: true });
       }
     } else if (workspacesQuery.isSuccess && !activeWorkspace) {
       clearWorkspaceCache(workspaceId);
       showToast("Workspace not found or access denied", "error");
-      navigate("/", { replace: true });
+      void navigate("/", { replace: true });
     }
   }, [
     workspaceId,
@@ -366,7 +366,7 @@ export function WorkspaceSettingsView() {
       clearWorkspaceCache(workspaceId);
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.all });
       showToast(`Left ${activeWorkspace?.name ?? "workspace"}`);
-      navigate("/", { replace: true });
+      void navigate("/", { replace: true });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Could not leave workspace");
     }
@@ -1213,7 +1213,7 @@ export function WorkspaceSettingsView() {
                             await queryClient.invalidateQueries({ queryKey: workspaceKeys.all });
                             setDeleteDialogOpen(false);
                             showToast(`Deleted workspace ${activeWorkspace.name}`);
-                            navigate("/", { replace: true });
+                            void navigate("/", { replace: true });
                           } catch (err) {
                             showToast(
                               err instanceof Error ? err.message : "Failed to delete workspace",

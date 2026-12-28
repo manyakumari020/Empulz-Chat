@@ -56,6 +56,7 @@ describe("RealtimeClient (framework-free unit tests)", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it("sends auth ticket as first frame, never in URL, subscribes and resubscribes workspaces", async () => {
@@ -238,6 +239,64 @@ describe("RealtimeClient (framework-free unit tests)", () => {
     FakeWebSocket.instances[5]!.triggerClose(WS_CLOSE_CODES.WORKSPACE_REMOVED);
     await flushMicrotasks();
     expect(onWorkspaceRevoked).toHaveBeenCalledTimes(1);
+  });
+
+  it("backs off and retries when auth refresh rejects", async () => {
+    const refreshAuth = vi.fn<() => Promise<string | null>>().mockRejectedValueOnce(new Error("offline"));
+    const client = new RealtimeClient({
+      WebSocketImpl: FakeWebSocket,
+      fetchTicket: async () => "t-refresh-retry",
+      refreshAuth,
+      getWsUrl: () => "ws://localhost:5173/api/ws",
+      random: () => 0,
+    });
+
+    await client.connect();
+    FakeWebSocket.instances[0]!.triggerClose(WS_CLOSE_CODES.AUTH_FAILED);
+    await flushMicrotasks();
+
+    expect(client.getStatus()).toBe("reconnecting");
+    await vi.advanceTimersByTimeAsync(0);
+    await flushMicrotasks();
+
+    expect(refreshAuth).toHaveBeenCalledTimes(1);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+  });
+
+  it("ignores a late auth refresh after the client disconnects", async () => {
+    let resolveRefresh!: (token: string | null) => void;
+    const refreshAuth = vi.fn(
+      () => new Promise<string | null>((resolve) => (resolveRefresh = resolve)),
+    );
+    const client = new RealtimeClient({
+      WebSocketImpl: FakeWebSocket,
+      fetchTicket: async () => "t-late-refresh",
+      refreshAuth,
+      getWsUrl: () => "ws://localhost:5173/api/ws",
+    });
+
+    await client.connect();
+    FakeWebSocket.instances[0]!.triggerClose(WS_CLOSE_CODES.AUTH_FAILED);
+    await flushMicrotasks();
+    expect(refreshAuth).toHaveBeenCalledOnce();
+
+    client.disconnect();
+    resolveRefresh("late-token");
+    await flushMicrotasks();
+
+    expect(client.getStatus()).toBe("idle");
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it("resolves API and WebSocket URLs from trimmed environment overrides", async () => {
+    vi.stubEnv("VITE_API_URL", " /api/// ");
+    vi.stubEnv("VITE_WS_URL", "https://chat.example.test/ws///");
+    vi.resetModules();
+    const env = await import("../lib/env");
+
+    expect(env.API_BASE_URL).toBe("/api/v1");
+    expect(env.HEALTH_BASE_URL).toBe("/api");
+    expect(env.getWsBaseUrl()).toBe("wss://chat.example.test/ws");
   });
 
   it("ignores unknown server frames & malformed JSON safely and closes with 1000 on disconnect", async () => {

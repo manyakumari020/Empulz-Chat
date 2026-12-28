@@ -19,7 +19,10 @@ const DEMO_PNG_BYTES = Buffer.from(
 const DEMO_PDF_BYTES = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", "utf8");
 
 function makeDmHash(userA: string, userB: string): string {
-  return crypto.createHash("sha256").update([userA, userB].sort().join(":")).digest("hex");
+  return crypto
+    .createHash("sha256")
+    .update([userA, userB].sort((a, b) => a.localeCompare(b)).join(":"))
+    .digest("hex");
 }
 
 function makeUuid(seq: number): string {
@@ -291,7 +294,8 @@ export async function runDemoSeed(targetUrl?: string): Promise<void> {
     });
 
     const storageDir = getDefaultStorageDir();
-    await fsp.mkdir(storageDir, { recursive: true });
+    await fsp.mkdir(storageDir, { recursive: true, mode: 0o700 });
+    if (process.platform !== "win32") await fsp.chmod(storageDir, 0o700);
     const demoAttachments = [
       {
         id: "01936c00-0002-7000-8000-000000000001",
@@ -318,7 +322,7 @@ export async function runDemoSeed(targetUrl?: string): Promise<void> {
     ];
 
     for (const att of demoAttachments) {
-      await fsp.writeFile(path.join(storageDir, att.storageKey), att.bytes);
+      await fsp.writeFile(path.join(storageDir, att.storageKey), att.bytes, { mode: 0o600 });
       await fsp.writeFile(
         path.join(storageDir, `${att.storageKey}.meta.json`),
         JSON.stringify({
@@ -326,7 +330,7 @@ export async function runDemoSeed(targetUrl?: string): Promise<void> {
           fileName: att.fileName,
           size: att.bytes.byteLength,
         }),
-        "utf8",
+        { encoding: "utf8", mode: 0o600 },
       );
       await client.query(
         `INSERT INTO attachments (

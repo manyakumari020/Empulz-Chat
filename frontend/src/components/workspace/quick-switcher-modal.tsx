@@ -288,7 +288,6 @@ export function QuickSwitcherModal({
             <input
               ref={inputRef}
               type="text"
-              autoFocus
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);

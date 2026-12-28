@@ -92,7 +92,7 @@ export function RootLayout() {
 
   const handleLogout = async () => {
     await signOut();
-    navigate("/login");
+    void navigate("/login");
   };
 
   const userInitials = user?.displayName

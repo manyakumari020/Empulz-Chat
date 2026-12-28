@@ -1,12 +1,16 @@
 import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { LoginView } from "../views/login-view";
 import { SignupView } from "../views/signup-view";
 import { useAuthStore } from "../stores/auth";
 
 describe("Login and Signup Views", () => {
+  function LocationProbe() {
+    return <div data-testid="location">{useLocation().pathname}</div>;
+  }
+
   beforeEach(() => {
     vi.restoreAllMocks();
     useAuthStore.setState({
@@ -186,6 +190,37 @@ describe("Login and Signup Views", () => {
   });
 
   describe("SignupView error mapping and behavior", () => {
+    it("navigates to a sanitized requested destination after successful signup", async () => {
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        headers: new Headers(),
+        json: async () => ({
+          accessToken: "jwt-token-123",
+          user: { id: "u-new", email: "new@example.com", displayName: "New User", avatarUrl: null },
+        }),
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/signup?next=%2Fw%2Fws-1%2Fc%2Fch-1"]}>
+          <Routes>
+            <Route path="/signup" element={<SignupView />} />
+            <Route path="*" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      fireEvent.change(screen.getByLabelText(/display name/i), { target: { value: "New User" } });
+      fireEvent.change(screen.getByLabelText(/email address/i), {
+        target: { value: "new@example.com" },
+      });
+      fireEvent.change(screen.getByLabelText(/^password/i), {
+        target: { value: "ValidPassword123!" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /create account/i }));
+
+      expect(await screen.findByTestId("location")).toHaveTextContent("/w/ws-1/c/ch-1");
+    });
+
     it("maps 409 conflict to 'An account with this email already exists'", async () => {
       global.fetch = vi.fn().mockResolvedValueOnce({
         ok: false,

@@ -233,7 +233,7 @@ export function TodaySummaryCard({
       await completeMutation.mutateAsync(step.stepKey);
     }
     if (step.targetUrl) {
-      navigate(step.targetUrl);
+      void navigate(step.targetUrl);
     }
   };
 

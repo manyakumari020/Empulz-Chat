@@ -100,7 +100,7 @@ export function WorkspaceRail({
       setLastWorkspaceId(ws.id);
       setWsName("");
       setCreateOpen(false);
-      navigate(`/w/${ws.id}`);
+      void navigate(`/w/${ws.id}`);
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : "Failed to create workspace");
     } finally {

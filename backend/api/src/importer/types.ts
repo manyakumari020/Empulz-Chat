@@ -88,8 +88,10 @@ export function normalizeChannelName(raw: string, fallback = "imported-channel")
   const normalized = raw
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-  return normalized || fallback;
+    .replace(/[^a-z0-9_-]+/g, "-");
+  let start = 0;
+  let end = normalized.length;
+  while (start < end && normalized[start] === "-") start += 1;
+  while (end > start && normalized[end - 1] === "-") end -= 1;
+  return normalized.slice(start, end).slice(0, 80) || fallback;
 }

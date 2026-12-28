@@ -12,13 +12,42 @@ import { useUiStore } from "../stores/ui";
 const PREVIEW_MAX_LENGTH = 140;
 const DEFAULT_PREFERENCE: ChannelNotificationPreferenceDto = { level: "all", mutedUntil: null };
 
+function stripMarkdownPrefixes(body: string): string {
+  return body
+    .split("\n")
+    .map((line) => {
+      let markerStart = 0;
+      while (markerStart < line.length && line[markerStart]!.trim() === "") markerStart += 1;
+
+      let markerEnd = markerStart;
+      if (line[markerStart] === "#") {
+        while (markerEnd < line.length && markerEnd - markerStart < 3 && line[markerEnd] === "#") {
+          markerEnd += 1;
+        }
+      } else if ([">", "-", "*"].includes(line[markerStart] ?? "")) {
+        markerEnd += 1;
+      } else if (line[markerStart] !== undefined && line[markerStart]! >= "0" && line[markerStart]! <= "9") {
+        while (markerEnd < line.length && line[markerEnd]! >= "0" && line[markerEnd]! <= "9") {
+          markerEnd += 1;
+        }
+        if (line[markerEnd] === ".") markerEnd += 1;
+        else return line;
+      } else {
+        return line;
+      }
+
+      if (markerEnd === markerStart || line[markerEnd]?.trim() !== "") return line;
+      while (markerEnd < line.length && line[markerEnd]!.trim() === "") markerEnd += 1;
+      return line.slice(markerEnd);
+    })
+    .join("\n");
+}
+
 /** One line of plain text. One-time messages never reveal what they say. */
 export function getMessagePreview(msg: MessageDto): string {
   if (msg.isOneTimeView) return "Sent a one-time message";
   const { text: body, gifUrl } = splitTextAndGif(msg.body);
-  const text = body
-    .replace(/```/g, " ")
-    .replace(/^\s*(?:#{1,3}|>|[-*]|\d+\.)\s+/gm, "")
+  const text = stripMarkdownPrefixes(body.replace(/```/g, " "))
     .replace(/\*\*|__|~~|`/g, "")
     .replace(/\s+/g, " ")
     .trim();

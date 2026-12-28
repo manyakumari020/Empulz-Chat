@@ -337,7 +337,9 @@ export function extractGenericUrls(body: string, excludeHosts: Set<string> = new
   const out: string[] = [];
 
   for (const raw of matches) {
-    const cleaned = raw.replace(/[.,;:!?'"`]+$/, "");
+    let end = raw.length;
+    while (end > 0 && ".,;:!?'\u0022`".includes(raw[end - 1]!)) end -= 1;
+    const cleaned = raw.slice(0, end);
     try {
       const parsed = new URL(cleaned);
       const host = parsed.hostname.toLowerCase();

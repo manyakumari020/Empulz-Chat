@@ -92,7 +92,6 @@ export function CanvasTemplatesPanel({ canvasText, onUse }: CanvasTemplatesPanel
             className="space-y-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3"
           >
             <input
-              autoFocus
               aria-label="Template name"
               placeholder="Template name"
               maxLength={60}

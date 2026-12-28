@@ -93,8 +93,15 @@ export async function runDemoVerify(): Promise<void> {
     await pool.end();
   }
 
-  execFileSync("pnpm", ["check"], { cwd: REPO_ROOT, stdio: "inherit" });
-  execFileSync("pnpm", ["--filter", "@empulz/web", "build"], { cwd: REPO_ROOT, stdio: "inherit" });
+  const pnpmPath = process.env.npm_execpath;
+  if (!pnpmPath || !path.isAbsolute(pnpmPath)) {
+    throw new Error("Run demo verification through pnpm so its executable path is available.");
+  }
+  execFileSync(pnpmPath, ["check"], { cwd: REPO_ROOT, stdio: "inherit" });
+  execFileSync(pnpmPath, ["--filter", "@empulz/web", "build"], {
+    cwd: REPO_ROOT,
+    stdio: "inherit",
+  });
 
   // eslint-disable-next-line no-console
   console.log(

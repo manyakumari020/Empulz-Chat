@@ -2236,7 +2236,7 @@ export const channelRoutes: FastifyPluginAsync<{ deps: AppDependencies }> = asyn
           const isSelfDm = principal.userId === targetUserId;
           const memberUserIds = isSelfDm
             ? [principal.userId]
-            : [principal.userId, targetUserId].sort();
+            : [principal.userId, targetUserId].sort((a, b) => a.localeCompare(b));
 
           const dmHash = crypto
             .createHash("sha256")

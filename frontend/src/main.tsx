@@ -21,7 +21,7 @@ function App() {
   useGlobalFileDropGuard();
 
   useEffect(() => {
-    bootstrap();
+    void bootstrap();
   }, [bootstrap]);
 
   return (

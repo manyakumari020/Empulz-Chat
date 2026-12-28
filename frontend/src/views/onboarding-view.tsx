@@ -70,7 +70,7 @@ export function OnboardingView() {
       const workspace = await createWorkspace(parsed.data.name);
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.all, refetchType: "all" });
       setLastWorkspaceId(workspace.id);
-      navigate(`/w/${workspace.id}`, { replace: true });
+      void navigate(`/w/${workspace.id}`, { replace: true });
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : "Failed to create workspace");
     } finally {
@@ -95,7 +95,7 @@ export function OnboardingView() {
       const res = await redeemInviteToken(token);
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.all, refetchType: "all" });
       setLastWorkspaceId(res.workspaceId);
-      navigate(`/w/${res.workspaceId}`, { replace: true, state: { offerPasskey: true } });
+      void navigate(`/w/${res.workspaceId}`, { replace: true, state: { offerPasskey: true } });
     } catch (err) {
       if (err instanceof ApiError && err.statusCode === 429) {
         setJoinError(
@@ -128,7 +128,7 @@ export function OnboardingView() {
       const res = await redeemTeamCode(trimmed);
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.all, refetchType: "all" });
       setLastWorkspaceId(res.workspaceId);
-      navigate(
+      void navigate(
         res.welcomeChannelId
           ? `/w/${res.workspaceId}/c/${res.welcomeChannelId}`
           : `/w/${res.workspaceId}`,

@@ -144,14 +144,17 @@ export function parseMarkdownToTipTapContent(markdown: string): JSONContent {
       continue;
     }
 
-    if (/^#{1,3}\s/.test(line)) {
-      const levelMatch = line.match(/^(#{1,3})\s+(.*)$/);
-      const level = levelMatch ? levelMatch[1]!.length : 1;
-      const body = levelMatch ? levelMatch[2]! : line;
+    let headingLevel = 0;
+    while (headingLevel < 3 && line[headingLevel] === "#") headingLevel += 1;
+    let headingBodyStart = headingLevel;
+    while (headingBodyStart < line.length && line[headingBodyStart]!.trim() === "") {
+      headingBodyStart += 1;
+    }
+    if (headingLevel > 0 && headingBodyStart > headingLevel) {
       blocks.push({
         type: "heading",
-        attrs: { level },
-        content: parseInlineMarkdown(body),
+        attrs: { level: headingLevel },
+        content: parseInlineMarkdown(line.slice(headingBodyStart)),
       });
       i += 1;
       continue;

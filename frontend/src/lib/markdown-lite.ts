@@ -44,6 +44,13 @@ export function toSafeHttpUrl(raw: string): string | null {
 
 function stripTrailingPunctuation(raw: string): { url: string; trailing: string } {
   let end = raw.length;
+  let opens = 0;
+  let closes = 0;
+  for (const ch of raw) {
+    if (ch === "(") opens += 1;
+    else if (ch === ")") closes += 1;
+  }
+
   while (end > 0) {
     const ch = raw[end - 1]!;
     if (ch === "." || ch === "," || ch === "!" || ch === "?" || ch === ";" || ch === ":") {
@@ -51,10 +58,8 @@ function stripTrailingPunctuation(raw: string): { url: string; trailing: string 
       continue;
     }
     if (ch === ")") {
-      const slice = raw.slice(0, end);
-      const opens = (slice.match(/\(/g) ?? []).length;
-      const closes = (slice.match(/\)/g) ?? []).length;
       if (closes > opens) {
+        closes -= 1;
         end -= 1;
         continue;
       }
@@ -323,14 +328,18 @@ export function parseMarkdownLite(input: string, options?: ParseMarkdownOptions)
     }
 
     // Headings (# / ## / ###)
-    const headingMatch = /^(#{1,3})\s+(.*)$/.exec(line);
-    if (headingMatch) {
+    let headingLevel = 0;
+    while (headingLevel < 3 && line[headingLevel] === "#") headingLevel += 1;
+    let headingBodyStart = headingLevel;
+    while (headingBodyStart < line.length && line[headingBodyStart]!.trim() === "") {
+      headingBodyStart += 1;
+    }
+    if (headingLevel > 0 && headingBodyStart > headingLevel) {
       flushParagraph();
-      const level = headingMatch[1]!.length as 1 | 2 | 3;
       blocks.push({
         type: "heading",
-        level,
-        inlines: parseInlineNodes(headingMatch[2] ?? "", options),
+        level: headingLevel as 1 | 2 | 3,
+        inlines: parseInlineNodes(line.slice(headingBodyStart), options),
       });
       idx += 1;
       continue;

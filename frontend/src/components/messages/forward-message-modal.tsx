@@ -33,7 +33,7 @@ export function ForwardMessageModal({
     if (!open || !workspaceId) return;
     let cancelled = false;
 
-    (async () => {
+    void (async () => {
       setLoadingChannels(true);
       setError(null);
       setSelectedChannelId("");

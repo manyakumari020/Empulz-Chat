@@ -111,12 +111,12 @@ export const workspaceRoutes: FastifyPluginAsync<{
       // Workspace ID and identity
       const workspaceId = crypto.randomUUID();
       const name = body.name.trim();
-      const baseSlug =
-        name
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "")
-          .slice(0, 50) || "workspace";
+      const normalizedName = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      let slugStart = 0;
+      let slugEnd = normalizedName.length;
+      while (slugStart < slugEnd && normalizedName[slugStart] === "-") slugStart += 1;
+      while (slugEnd > slugStart && normalizedName[slugEnd - 1] === "-") slugEnd -= 1;
+      const baseSlug = normalizedName.slice(slugStart, slugEnd).slice(0, 50) || "workspace";
       const slug = `${baseSlug}-${crypto.randomBytes(4).toString("hex")}`;
 
       const newWorkspace = await withTenantContext(

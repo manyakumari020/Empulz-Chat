@@ -192,6 +192,7 @@ export function EmojiPicker({ onSelect, onClose, align = "right" }: EmojiPickerP
       <div
         ref={gridRef}
         role="grid"
+        tabIndex={0}
         aria-label="Emoji options"
         onKeyDown={handleGridKeyDown}
         className="grid grid-cols-8 gap-1 max-h-44 overflow-y-auto"

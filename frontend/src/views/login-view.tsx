@@ -103,7 +103,7 @@ export function LoginView() {
       }
 
       setAuth(data.accessToken, data.user);
-      navigate(sanitizeNext(nextParam), { replace: true });
+      void navigate(sanitizeNext(nextParam), { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.code === "ACCOUNT_PENDING_DELETION") {
         setPendingDeletionPrompt(true);
@@ -132,7 +132,7 @@ export function LoginView() {
         return;
       }
       setAuth(data.accessToken, data.user);
-      navigate(sanitizeNext(nextParam), { replace: true });
+      void navigate(sanitizeNext(nextParam), { replace: true });
     } catch (err) {
       setFormError(formatAuthErrorMessage(err));
     } finally {
@@ -158,7 +158,7 @@ export function LoginView() {
         },
       );
       setAuth(data.accessToken, data.user);
-      navigate(sanitizeNext(nextParam), { replace: true });
+      void navigate(sanitizeNext(nextParam), { replace: true });
     } catch (err) {
       setFormError(formatAuthErrorMessage(err));
     } finally {
@@ -181,7 +181,7 @@ export function LoginView() {
         }),
       });
       setAuth(data.accessToken, data.user);
-      navigate(sanitizeNext(nextParam), { replace: true });
+      void navigate(sanitizeNext(nextParam), { replace: true });
     } catch (err) {
       setFormError(formatAuthErrorMessage(err));
     } finally {

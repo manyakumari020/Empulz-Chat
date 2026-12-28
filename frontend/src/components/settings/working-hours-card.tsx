@@ -190,7 +190,7 @@ export function WorkingHoursCard() {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         const data = await apiClient<NotificationScheduleResponse>(
           "/users/me/notification-schedule",

@@ -89,7 +89,15 @@ const GIF_LAST_LINE = String.raw`https?://\S+\.(gif|webp)(\?\S*)?\s*$`;
 function findLinks(body: string): string[] {
   const text = body.replace(new RegExp(GIF_LAST_LINE, "i"), "");
   const found = text.match(/https?:\/\/[^\s<>"'`)\]]+/gi) ?? [];
-  return [...new Set(found.map((link) => link.replace(/[.,;:!?*]+$/, "")))];
+  return [
+    ...new Set(
+      found.map((link) => {
+        let end = link.length;
+        while (end > 0 && ".,;:!?*".includes(link[end - 1]!)) end -= 1;
+        return link.slice(0, end);
+      }),
+    ),
+  ];
 }
 
 const FILE_TYPE_SQL = {

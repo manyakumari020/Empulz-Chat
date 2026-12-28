@@ -33,7 +33,11 @@ function parseSentryDsn(dsn: string): { storeUrl: string; publicKey: string } | 
   try {
     const parsed = new URL(dsn);
     const publicKey = parsed.username;
-    const projectId = parsed.pathname.replace(/^\/+|\/+$/g, "");
+    let projectStart = 0;
+    let projectEnd = parsed.pathname.length;
+    while (parsed.pathname[projectStart] === "/") projectStart += 1;
+    while (projectEnd > projectStart && parsed.pathname[projectEnd - 1] === "/") projectEnd -= 1;
+    const projectId = parsed.pathname.slice(projectStart, projectEnd);
     if (!publicKey || !projectId) return null;
     return {
       storeUrl: `${parsed.protocol}//${parsed.host}/api/${projectId}/store/`,

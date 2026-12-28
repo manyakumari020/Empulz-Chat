@@ -158,7 +158,6 @@ export function ChangePasswordCard() {
             <input
               ref={currentPasswordRef}
               id="currentPassword"
-              autoFocus
               name="currentPassword"
               type="password"
               autoComplete="current-password"

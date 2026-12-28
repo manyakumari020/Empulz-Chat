@@ -132,7 +132,17 @@ function formatMessageTime(iso: string): string {
 
 /** Without AM/PM, to fit the narrow column beside a grouped message. */
 export function formatShortTime(iso: string): string {
-  return formatMessageTime(iso).replace(/\s*[ap]\.?m\.?$/i, "");
+  const formatted = formatMessageTime(iso);
+  let end = formatted.length;
+  if (formatted[end - 1] === ".") end -= 1;
+  if (formatted[end - 1]?.toLowerCase() !== "m") return formatted;
+  end -= 1;
+  if (formatted[end - 1] === ".") end -= 1;
+  const meridiem = formatted[end - 1]?.toLowerCase();
+  if (meridiem !== "a" && meridiem !== "p") return formatted;
+  end -= 1;
+  while (end > 0 && formatted[end - 1]!.trim() === "") end -= 1;
+  return formatted.slice(0, end);
 }
 
 function toCalendarDayKey(date: Date): string {
@@ -816,7 +826,7 @@ export function MessageList({
                   ) : (
                     <div
                       data-message-id={msg.id}
-                      onClick={(e) => {
+                      onTouchEnd={(e) => {
                         if (
                           typeof window === "undefined" ||
                           typeof window.matchMedia !== "function" ||

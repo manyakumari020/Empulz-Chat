@@ -43,7 +43,7 @@ function MessagePopupCard({ popup }: { popup: MessagePopup }) {
         type="button"
         onClick={() => {
           dismiss(popup.id);
-          navigate(`/w/${popup.workspaceId}/c/${popup.channelId}`);
+          void navigate(`/w/${popup.workspaceId}/c/${popup.channelId}`);
         }}
         className="flex min-w-0 flex-1 items-start gap-2.5 rounded-xl p-1.5 text-left cursor-pointer hover:bg-[var(--bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
       >

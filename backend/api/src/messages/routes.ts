@@ -346,7 +346,7 @@ export async function fetchHydratedMessageById(
       COALESCE(uf.unfurls, '[]'::json) AS unfurls,
       COALESCE(atch.attachments, '[]'::json) AS attachments
     FROM p
-    ${MESSAGE_LATERAL_JOINS.replace("$viewerId::uuid", "$3::uuid")}
+    ${MESSAGE_LATERAL_JOINS.replace("$viewerId::uuid", () => "$3::uuid")}
   `;
 
   const res = await client.query<HydratedMessageRow>(sql, [channelId, messageId, viewerUserId]);
@@ -2537,7 +2537,7 @@ export const messageRoutes: FastifyPluginAsync<{ deps: AppDependencies }> = asyn
               COALESCE(uf.unfurls, '[]'::json) AS unfurls,
               COALESCE(atch.attachments, '[]'::json) AS attachments
             FROM p
-            ${MESSAGE_LATERAL_JOINS.replace("$viewerId::uuid", "$2::uuid")}
+            ${MESSAGE_LATERAL_JOINS.replace("$viewerId::uuid", () => "$2::uuid")}
             ORDER BY p.pinned_at DESC, p.id DESC
           `;
 

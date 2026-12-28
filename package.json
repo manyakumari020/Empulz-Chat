@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
+    "test:coverage": "pnpm --filter @empulz/shared exec vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text --testTimeout=15000 --hookTimeout=15000 --coverage.include=\"src/**/*.ts\" --coverage.reportsDirectory=coverage && pnpm exec vitest run --root=scripts --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text --testTimeout=15000 --hookTimeout=15000 --coverage.include=dev-local.mjs --coverage.reportsDirectory=coverage && pnpm --filter @empulz/api exec vitest run --config vitest.config.ts --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text --testTimeout=15000 --hookTimeout=15000 --coverage.include=\"src/**/*.ts\" --coverage.reportsDirectory=coverage && pnpm --filter @empulz/worker exec vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text --testTimeout=15000 --hookTimeout=15000 --coverage.include=\"src/**/*.ts\" --coverage.reportsDirectory=coverage && pnpm --filter @empulz/web exec vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text --testTimeout=15000 --hookTimeout=15000 --coverage.include=\"src/**/*.{ts,tsx}\" --coverage.reportsDirectory=coverage",
     "build": "pnpm -r --if-present build",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "ci:local": "pnpm check && pnpm test:integration && pnpm build && pnpm demo:verify && pnpm test:smoke",
@@ -40,6 +41,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.2",
+    "@vitest/coverage-v8": "5.1.1",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.1.1",

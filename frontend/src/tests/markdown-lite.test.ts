@@ -1,10 +1,54 @@
 import React from "react";
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { parseMarkdownLite, toSafeHttpUrl } from "../lib/markdown-lite";
 import { FormattedBody } from "../components/messages/formatted-body";
 
 describe("markdown-lite AST parser and renderer", () => {
+  it("copies fenced code when the clipboard is available", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(React.createElement(FormattedBody, { body: "```ts\nconst safe = true;\n```" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy code snippet" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("const safe = true;"));
+    expect(await screen.findByText("Copied")).toBeInTheDocument();
+  });
+
+  it("keeps the copy control inert when the clipboard is unavailable", () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    render(React.createElement(FormattedBody, { body: "```\ntext\n```" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy code snippet" }));
+    expect(screen.queryByText("Copied")).not.toBeInTheDocument();
+  });
+
+  it("keeps the copy control unchanged when clipboard writing fails", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error("clipboard blocked")) },
+    });
+    render(React.createElement(FormattedBody, { body: "```\nprivate text\n```" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy code snippet" }));
+    await waitFor(() => expect(screen.queryByText("Copied")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Copy code snippet" })).toBeInTheDocument();
+  });
+
+  it("retains balanced URL parentheses and removes an unmatched closing parenthesis", () => {
+    const { container } = render(
+      React.createElement(FormattedBody, { body: "See https://example.test/path(foo))." }),
+    );
+    expect(container.querySelector("a")).toHaveAttribute(
+      "href",
+      "https://example.test/path(foo)",
+    );
+  });
+
   it("parses paragraphs, bold, italic, strike, inline code, fenced code blocks, blockquotes, mentions, and safe http/https links", () => {
     const sample = [
       "> Quoted **bold** and *italic* and ~~gone~~ with `const x = 1`",
@@ -107,7 +151,7 @@ describe("markdown-lite AST parser and renderer", () => {
     const body = [
       "# Main Heading",
       "## Sub Heading",
-      "### Small Heading",
+      "###\u00a0Small Heading",
       "Text with <u>underlined</u> and ~struck~ words.",
       "- First bullet",
       "- Second bullet",

@@ -212,12 +212,7 @@ export function createWsGatewayController(
       if (!subscriber || !subscriberStarted) return;
       if (subscriber.status === "end") return;
       try {
-        if (subscriber.status === "ready") {
-          await subscribeAll();
-        } else {
-          // Wait briefly if connecting, or let 'ready' handler subscribe once Valkey comes up
-          await subscribeAll();
-        }
+        await subscribeAll();
       } catch (err) {
         app.log.error(
           { err },

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* global console, fetch, process, URL */
 /* eslint-disable no-console */
+import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -8,6 +9,7 @@ import net from "node:net";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseEnv } from "node:util";
+import { fileURLToPath } from "node:url";
 
 const ROOT_DIR = path.resolve(import.meta.dirname, "..");
 const EXAMPLE_PATH = path.join(ROOT_DIR, ".env.example");
@@ -35,6 +37,72 @@ const LOCAL_PORTS = {
 const COMPOSE_PROJECT = "empulz-chat-devlocal";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+
+export function createPrivateTempDir() {
+  const baseDir = IS_WINDOWS ? process.env.LOCALAPPDATA : os.tmpdir();
+  if (!baseDir) throw new Error("Could not locate a per-user temporary directory.");
+
+  const tempDir = fs.mkdtempSync(path.join(baseDir, "empulz-chat-"));
+  try {
+    if (IS_WINDOWS) {
+      const icaclsPath = path.join(
+        process.env.SystemRoot ?? "C:\\Windows",
+        "System32",
+        "icacls.exe",
+      );
+      const whoamiPath = path.join(
+        process.env.SystemRoot ?? "C:\\Windows",
+        "System32",
+        "whoami.exe",
+      );
+      const identity = spawnSync(whoamiPath, ["/user"], { encoding: "utf8", windowsHide: true });
+      const userSid = identity.stdout?.split(/\s+/).find((token) => token.startsWith("S-"));
+      if (identity.error || identity.status !== 0 || !userSid) {
+        throw new Error("Could not determine the current Windows user SID.");
+      }
+      const acl = spawnSync(
+        icaclsPath,
+        [
+          tempDir,
+          "/inheritance:r",
+          "/grant:r",
+          "*S-1-5-18:(OI)(CI)F",
+          "/grant:r",
+          "*S-1-5-32-544:(OI)(CI)F",
+          "/grant:r",
+          `*${userSid}:(OI)(CI)F`,
+        ],
+        { encoding: "utf8", windowsHide: true },
+      );
+      if (acl.error || acl.status !== 0) {
+        throw new Error(
+          `Could not secure the temporary directory ACL: ${acl.error?.message ?? acl.stderr}`,
+        );
+      }
+    } else {
+      fs.chmodSync(tempDir, 0o700);
+      if ((fs.statSync(tempDir).mode & 0o077) !== 0) {
+        throw new Error("Temporary directory permissions are not private.");
+      }
+    }
+
+    const probePath = path.join(tempDir, ".permission-check");
+    const descriptor = fs.openSync(probePath, "wx", 0o600);
+    try {
+      if (!IS_WINDOWS && (fs.fstatSync(descriptor).mode & 0o077) !== 0) {
+        throw new Error("Temporary file permissions are not private.");
+      }
+    } finally {
+      fs.closeSync(descriptor);
+      fs.unlinkSync(probePath);
+    }
+    process.once("exit", () => fs.rmSync(tempDir, { recursive: true, force: true }));
+    return tempDir;
+  } catch (error) {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    throw error;
+  }
+}
 
 /** Changes one container port, together with the local URLs that point to it. */
 function setPort(content, name, port) {
@@ -152,17 +220,32 @@ const WINDOWS_SYSTEM_VARS = [
   "USERPROFILE",
 ];
 
-function buildSanitizedEnv(envMap) {
-  const systemEnv = { PATH: process.env.PATH ?? "" };
+export function buildSanitizedEnv(envMap) {
+  const systemRoot = process.env.SystemRoot ?? "C:\\Windows";
+  const systemEnv = {
+    PATH: IS_WINDOWS
+      ? [path.join(systemRoot, "System32"), systemRoot].join(path.delimiter)
+      : "/usr/bin:/bin",
+  };
   if (IS_WINDOWS) {
     for (const name of WINDOWS_SYSTEM_VARS) {
       if (process.env[name]) systemEnv[name] = process.env[name];
     }
   } else {
     systemEnv.HOME = process.env.HOME ?? "";
-    systemEnv.TMPDIR = process.env.TMPDIR ?? "/tmp";
   }
-  return { ...systemEnv, EMPULZ_SKIP_DOTENV: "1", ...envMap };
+  const privateTempDir = createPrivateTempDir();
+  const appEnv = Object.fromEntries(
+    Object.entries(envMap).filter(([name]) => name.toUpperCase() !== "PATH"),
+  );
+  return {
+    ...systemEnv,
+    ...appEnv,
+    EMPULZ_SKIP_DOTENV: "1",
+    TMPDIR: privateTempDir,
+    TMP: privateTempDir,
+    TEMP: privateTempDir,
+  };
 }
 
 function runSyncOrThrow(cmd, args, env, cwd = ROOT_DIR) {
@@ -180,8 +263,46 @@ function runApiScript(file, env) {
   runSyncOrThrow(process.execPath, [TSX_CLI, path.join(API_DIR, file)], env, API_DIR);
 }
 
+export function getDockerCliPath() {
+  const candidates = IS_WINDOWS
+    ? [
+        path.join(
+          process.env.ProgramFiles ?? "C:\\Program Files",
+          "Docker",
+          "Docker",
+          "resources",
+          "bin",
+          "docker.exe",
+        ),
+        ...(process.env.LOCALAPPDATA
+          ? [
+              path.join(
+                process.env.LOCALAPPDATA,
+                "Programs",
+                "DockerDesktop",
+                "resources",
+                "bin",
+                "docker.exe",
+              ),
+            ]
+          : []),
+      ]
+    : ["/usr/bin/docker", "/usr/local/bin/docker", "/bin/docker", "/opt/homebrew/bin/docker"];
+  const dockerCliPath = candidates.find(
+    (candidate) => path.isAbsolute(candidate) && fs.existsSync(candidate),
+  );
+  if (!dockerCliPath) {
+    throw new Error("Docker CLI was not found in a standard installation directory.");
+  }
+  return dockerCliPath;
+}
+
 function isDockerReady(env) {
-  const res = spawnSync("docker", ["info"], { env, stdio: "ignore", timeout: 20_000 });
+  const res = spawnSync(getDockerCliPath(), ["info"], {
+    env,
+    stdio: "ignore",
+    timeout: 20_000,
+  });
   if (res.error?.code === "ENOENT") {
     throw new Error("Docker was not found. Install Docker Desktop, then run this again.");
   }
@@ -195,7 +316,7 @@ async function ensureDockerRunning(env) {
   const desktopApp = [
     path.join(process.env.ProgramFiles ?? "", "Docker", "Docker", "Docker Desktop.exe"),
     path.join(process.env.LOCALAPPDATA ?? "", "Programs", "DockerDesktop", "Docker Desktop.exe"),
-  ].find((file) => fs.existsSync(file));
+  ].find((file) => path.isAbsolute(file) && fs.existsSync(file));
   if (IS_WINDOWS && desktopApp) {
     console.log("Opening Docker Desktop. This can take a few minutes...");
     spawn(desktopApp, [], { detached: true, stdio: "ignore" }).unref();
@@ -262,7 +383,12 @@ async function announceWhenReady(apiPort, webPort) {
   }
   console.log(`\nReady: ${webUrl}  (keep this window open while you use the app)\n`);
   if (IS_WINDOWS && process.argv.includes("--open")) {
-    spawn("explorer.exe", [webUrl], { detached: true, stdio: "ignore" }).unref();
+    const systemRoot = process.env.SystemRoot;
+    const explorerPath = path.join(
+      systemRoot && path.isAbsolute(systemRoot) ? systemRoot : "C:\\Windows",
+      "explorer.exe",
+    );
+    spawn(explorerPath, [webUrl], { detached: true, stdio: "ignore" }).unref();
   }
 }
 
@@ -280,7 +406,7 @@ async function main() {
 
   console.log("Local guard passed (Postgres, Valkey, SMTP all local). Starting Docker Compose...");
   runSyncOrThrow(
-    "docker",
+    getDockerCliPath(),
     [
       "compose",
       "--project-name",
@@ -350,7 +476,9 @@ async function main() {
   await announceWhenReady(apiPort, webPort);
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  });
+}

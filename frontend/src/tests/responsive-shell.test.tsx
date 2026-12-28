@@ -1,7 +1,7 @@
 import React from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../lib/query-client";
 import { useAuthStore } from "../stores/auth";
@@ -15,6 +15,10 @@ function makeJsonResponse(data: unknown, status = 200) {
     headers: new Headers({ "content-type": "application/json" }),
     json: async () => data,
   } as Response;
+}
+
+function LocationProbe() {
+  return <div data-testid="location-probe">{useLocation().pathname}</div>;
 }
 
 function stubSmallViewportMatchMedia(matchesSmall = true) {
@@ -217,5 +221,21 @@ describe("Responsive WorkspaceShell (Phone, Tablet & Desktop)", () => {
     fireEvent.click(drawerBackdrop);
     expect(screen.queryByTestId("mobile-drawer-backdrop")).not.toBeInTheDocument();
     expect(document.body.style.overflow).toBe("");
+  });
+
+  it("returns to a workspace from the mobile workspace switcher", async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/w/ws-1/c/chan-general"]}>
+          <Routes>
+            <Route path="/w/:workspaceId/c/:channelId" element={<WorkspaceShell />} />
+            <Route path="*" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Empulz Core" }));
+    expect(await screen.findByTestId("location-probe")).toHaveTextContent("/w/ws-1");
   });
 });

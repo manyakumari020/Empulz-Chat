@@ -468,7 +468,17 @@ export class RealtimeClient {
     }
     this.hasTriedRefreshOn4401 = true;
 
-    const refreshedToken = await this.deps.refreshAuth();
+    let refreshedToken: string | null;
+    try {
+      refreshedToken = await this.deps.refreshAuth();
+    } catch {
+      if (seq !== this.connectSeq || this.intentionalDisconnect) {
+        return;
+      }
+      this.hasTriedRefreshOn4401 = false;
+      this.scheduleBackoffReconnect(seq);
+      return;
+    }
     if (seq !== this.connectSeq || this.intentionalDisconnect) {
       return;
     }

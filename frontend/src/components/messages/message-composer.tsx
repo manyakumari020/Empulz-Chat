@@ -2048,7 +2048,6 @@ export function MessageComposer({
                   </button>
                   {popupStyleMenuOpen && (
                     <div
-                      onMouseDown={(e) => e.preventDefault()}
                       className="absolute bottom-full left-0 mb-1.5 w-32 rounded-xl border border-[var(--glass-edge)] bg-[var(--bg-elevated)] shadow-lg p-1 z-50"
                     >
                       {(
@@ -2294,7 +2293,6 @@ export function MessageComposer({
                   </button>
                   {textStyleMenuOpen && (
                     <div
-                      onMouseDown={(e) => e.preventDefault()}
                       className="absolute bottom-full left-0 mb-1.5 w-36 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-xl p-1 z-40"
                     >
                       {(

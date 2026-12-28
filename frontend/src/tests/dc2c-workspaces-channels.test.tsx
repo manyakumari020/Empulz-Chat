@@ -381,6 +381,159 @@ describe("DC-2c Workspaces, Invites, Channels, DMs UI", () => {
       expect(await screen.findByTestId("location-probe")).toHaveTextContent("/w/ws-1/c/dm-123");
     });
 
+    it("opens workspace settings from the workspace menu", async () => {
+      renderWithQuery(
+        <MemoryRouter initialEntries={["/w/ws-1"]}>
+          <Routes>
+            <Route
+              path="/w/:workspaceId"
+              element={<ChannelSidebar workspace={workspace} channels={[]} isLoading={false} />}
+            />
+            <Route path="*" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Workspace menu for Core" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: /workspace settings/i }));
+      expect(await screen.findByTestId("location-probe")).toHaveTextContent("/w/ws-1/settings");
+    });
+
+    it("closes the mobile sidebar after opening a legal page from the workspace menu", async () => {
+      const onCloseMobile = vi.fn();
+      renderWithQuery(
+        <MemoryRouter initialEntries={["/w/ws-1"]}>
+          <Routes>
+            <Route
+              path="/w/:workspaceId"
+              element={
+                <ChannelSidebar
+                  workspace={workspace}
+                  channels={[]}
+                  isLoading={false}
+                  onCloseMobile={onCloseMobile}
+                />
+              }
+            />
+            <Route path="*" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Workspace menu for Core" }));
+      fireEvent.click(screen.getByRole("link", { name: "Terms" }));
+      expect(await screen.findByTestId("location-probe")).toHaveTextContent("/termsofconditions");
+      expect(onCloseMobile).toHaveBeenCalledOnce();
+    });
+
+    it("opens the Invite Members settings route from the workspace menu", async () => {
+      renderWithQuery(
+        <MemoryRouter initialEntries={["/w/ws-1"]}>
+          <Routes>
+            <Route
+              path="/w/:workspaceId"
+              element={<ChannelSidebar workspace={workspace} channels={[]} isLoading={false} />}
+            />
+            <Route path="*" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Workspace menu for Core" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: /invite members/i }));
+      expect(await screen.findByTestId("location-probe")).toHaveTextContent("/w/ws-1/settings");
+    });
+
+    it("navigates to a direct message and closes the mobile sidebar", async () => {
+      const onCloseMobile = vi.fn();
+      const dm: ChannelDto = {
+        id: "dm-1",
+        workspaceId: "ws-1",
+        type: "dm",
+        name: null,
+        createdAt: "2026-01-01T00:00:00Z",
+        isMember: true,
+        otherUser: { id: "u-2", displayName: "Bob Builder" },
+      };
+      renderWithQuery(
+        <MemoryRouter initialEntries={["/w/ws-1"]}>
+          <Routes>
+            <Route
+              path="/w/:workspaceId"
+              element={
+                <ChannelSidebar
+                  workspace={workspace}
+                  channels={[dm]}
+                  isLoading={false}
+                  onCloseMobile={onCloseMobile}
+                />
+              }
+            />
+            <Route path="*" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      fireEvent.click(await screen.findByRole("button", { name: /^direct message/i }));
+      fireEvent.click(await screen.findByRole("link", { name: /bob builder/i }));
+      expect(await screen.findByTestId("location-probe")).toHaveTextContent("/w/ws-1/c/dm-1");
+      expect(onCloseMobile).toHaveBeenCalledOnce();
+    });
+
+    it("opens New message dialog and creates a DM channel", async () => {
+      const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url === "/api/v1/workspaces/ws-1/members") {
+          return makeJsonResponse({
+            members: [{ id: "u-2", displayName: "Bob Builder", avatarUrl: null, role: "member" }],
+          });
+        }
+        if (url === "/api/v1/workspaces/ws-1/dms" && init?.method === "POST") {
+          expect(JSON.parse(String(init.body))).toEqual({ userId: "u-2" });
+          return makeJsonResponse({
+            channel: {
+              id: "dm-123",
+              workspaceId: "ws-1",
+              type: "dm",
+              name: null,
+              topic: null,
+              createdBy: "u-1",
+              archivedAt: null,
+              createdAt: "2026-01-01T00:00:00Z",
+              isMember: true,
+              otherUser: { id: "u-2", displayName: "Bob Builder", avatarUrl: null },
+            },
+          });
+        }
+        if (url.includes("/messages") && !url.includes("/members")) {
+          return makeJsonResponse({ messages: [], hasMore: false });
+        }
+        if (url.includes("/members")) {
+          return makeJsonResponse({ members: [] });
+        }
+        return makeErrorResponse(404, "NOT_FOUND", "Not found");
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      renderWithQuery(
+        <MemoryRouter initialEntries={["/w/ws-1"]}>
+          <Routes>
+            <Route
+              path="/w/:workspaceId"
+              element={<ChannelSidebar workspace={workspace} channels={[]} isLoading={false} />}
+            />
+            <Route path="/w/:workspaceId/c/:channelId" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: /new message/i }));
+      const dmDialog = await screen.findByRole("dialog", { name: /new message/i });
+      const bobBtn = await within(dmDialog).findByRole("button", { name: /bob builder/i });
+      fireEvent.click(bobBtn);
+
+      expect(await screen.findByTestId("location-probe")).toHaveTextContent("/w/ws-1/c/dm-123");
+    });
+
     it("keeps unread, group and former-member chats reachable from the Direct message dropdown", async () => {
       vi.stubGlobal(
         "fetch",
@@ -885,6 +1038,57 @@ describe("DC-2c Workspaces, Invites, Channels, DMs UI", () => {
           expect.objectContaining({ method: "PATCH" }),
         );
       });
+    });
+  });
+
+  describe("Workspace settings access recovery", () => {
+    it("redirects when the active workspace is no longer available", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(async (url: string) => {
+          if (url === "/api/v1/workspaces") return makeJsonResponse({ workspaces: [] });
+          return makeJsonResponse({ members: [] });
+        }),
+      );
+
+      renderWithQuery(
+        <MemoryRouter initialEntries={["/w/ws-missing/settings"]}>
+          <Routes>
+            <Route path="/w/:workspaceId/settings" element={<WorkspaceSettingsView />} />
+            <Route path="*" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByTestId("location-probe")).toHaveTextContent("/");
+    });
+
+    it("redirects when workspace member access is revoked", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(async (url: string) => {
+          if (url === "/api/v1/workspaces") {
+            return makeJsonResponse({
+              workspaces: [{ id: "ws-1", name: "Core", slug: "core", role: "admin" }],
+            });
+          }
+          if (url === "/api/v1/workspaces/ws-1/members") {
+            return makeErrorResponse(403, "FORBIDDEN", "Access revoked");
+          }
+          return makeJsonResponse({ members: [] });
+        }),
+      );
+
+      renderWithQuery(
+        <MemoryRouter initialEntries={["/w/ws-1/settings"]}>
+          <Routes>
+            <Route path="/w/:workspaceId/settings" element={<WorkspaceSettingsView />} />
+            <Route path="*" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByTestId("location-probe")).toHaveTextContent("/");
     });
   });
 });

@@ -45,7 +45,7 @@ export function ChannelBriefCard({
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         const res = await apiClient<{ brief: ChannelBriefDto | null }>(
           `/workspaces/${workspaceId}/channels/${channelId}/brief`,

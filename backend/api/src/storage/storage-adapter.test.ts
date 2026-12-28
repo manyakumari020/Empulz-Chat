@@ -1,4 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { Readable } from "node:stream";
+import type { Pool } from "pg";
+import sharp from "sharp";
 import {
   GetObjectCommand,
   HeadObjectCommand,
@@ -17,6 +22,7 @@ import {
   StorageEmptyPayloadError,
   StoragePayloadTooLargeError,
 } from "./storage-service.js";
+import { processMediaAttachment } from "./media-processor.js";
 
 const dummyValkey = {
   set: vi.fn().mockResolvedValue("OK"),
@@ -196,5 +202,98 @@ describe("Storage Multi-Driver Adapter", () => {
     const downloadUrl = await local.createDownloadPresignedUrl("w1--u1--note.txt");
     expect(downloadUrl).toBe("/api/v1/storage/files/w1--u1--note.txt");
     expect(await local.createDownloadPresignedUrl("../bad")).toBeNull();
+  });
+
+  it("writes local uploads atomically, records metadata, and removes oversized partial files", async () => {
+    const storageDir = path.join(process.cwd(), `.storage-test-${Date.now()}`);
+    const local = createLocalStorageService({ storageDir, valkey: dummyValkey });
+    const payload = {
+      attachmentId: "attachment-1",
+      workspaceId: "workspace-1",
+      uploaderId: "user-1",
+      storageKey: "workspace-1--user-1--report.txt",
+      fileName: "report.txt",
+      fileSize: 32,
+      mimeType: "text/plain",
+    };
+    const content = Buffer.from("a useful uploaded report");
+
+    try {
+      await expect(local.writeUploadStream(payload, Readable.from([content]))).resolves.toEqual({
+        bytesWritten: content.byteLength,
+      });
+      expect(await fs.promises.readFile(path.join(storageDir, payload.storageKey))).toEqual(content);
+      expect(
+        JSON.parse(
+          await fs.promises.readFile(`${path.join(storageDir, payload.storageKey)}.meta.json`, "utf8"),
+        ),
+      ).toEqual({ mimeType: payload.mimeType, fileName: payload.fileName, size: content.byteLength });
+
+      await expect(
+        local.writeUploadStream(
+          { ...payload, storageKey: "workspace-1--user-1--too-large.txt", fileSize: 3 },
+          Readable.from([content]),
+        ),
+      ).rejects.toBeInstanceOf(StoragePayloadTooLargeError);
+      expect(fs.existsSync(path.join(storageDir, "workspace-1--user-1--too-large.txt"))).toBe(false);
+      expect(fs.readdirSync(storageDir).some((file) => file.endsWith(".part"))).toBe(false);
+
+      await expect(
+        local.writeObject?.({
+          storageKey: "workspace-1--user-1--object.txt",
+          body: content,
+          mimeType: payload.mimeType,
+          fileName: payload.fileName,
+        }),
+      ).resolves.toEqual({ bytesWritten: content.byteLength });
+      expect(await fs.promises.readFile(path.join(storageDir, "workspace-1--user-1--object.txt"))).toEqual(
+        content,
+      );
+    } finally {
+      fs.rmSync(storageDir, { recursive: true, force: true });
+    }
+  });
+
+  it("strips metadata from local image storage and writes a safe thumbnail", async () => {
+    const storageDir = path.join(process.cwd(), `.media-test-${Date.now()}`);
+    const storageKey = "workspace-1--user-1--image.png";
+    const client = {
+      query: vi.fn().mockResolvedValue({ rows: [], rowCount: 1 }),
+      release: vi.fn(),
+    };
+    const db = { connect: vi.fn().mockResolvedValue(client) } as unknown as Pool;
+
+    try {
+      await fs.promises.mkdir(storageDir, { recursive: true });
+      await sharp({
+        create: { width: 8, height: 6, channels: 3, background: "#336699" },
+      })
+        .png()
+        .toFile(path.join(storageDir, storageKey));
+
+      const result = await processMediaAttachment(
+        {
+          attachmentId: "22222222-2222-4222-8222-222222222222",
+          workspaceId: "11111111-1111-4111-8111-111111111111",
+          storageKey,
+          mimeType: "image/png",
+        },
+        { db, storageDir },
+      );
+
+      expect(result).toMatchObject({
+        quarantineStatus: "clean",
+        thumbnailStorageKey: `${storageKey}_thumb.webp`,
+        width: 8,
+        height: 6,
+      });
+      expect(fs.existsSync(path.join(storageDir, result.thumbnailStorageKey!))).toBe(true);
+      expect(client.query).toHaveBeenCalledWith(
+        expect.stringContaining("quarantine_status = 'clean'"),
+        [result.thumbnailStorageKey, 8, 6, "22222222-2222-4222-8222-222222222222", "11111111-1111-4111-8111-111111111111"],
+      );
+    } finally {
+      fs.rmSync(storageDir, { recursive: true, force: true });
+    }
   });
 });

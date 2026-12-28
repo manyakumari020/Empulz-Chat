@@ -466,7 +466,7 @@ export function ChannelArea({
       await leaveChannel(workspaceId, channel.id);
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.channels(workspaceId) });
       showToast(`Left #${channel.name}`);
-      navigate(`/w/${workspaceId}`, { replace: true });
+      void navigate(`/w/${workspaceId}`, { replace: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to leave channel", "error");
     } finally {
@@ -730,7 +730,7 @@ export function ChannelArea({
     try {
       const dm = await createOrGetDm(workspaceId, targetUserId);
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.channels(workspaceId) });
-      navigate(`/w/${workspaceId}/c/${dm.id}`, {
+      void navigate(`/w/${workspaceId}/c/${dm.id}`, {
         state: quote ? { privateReply: { id: Date.now(), body: quote } } : null,
       });
     } catch (err) {
@@ -802,7 +802,7 @@ export function ChannelArea({
 
   const handleSignOut = async () => {
     await signOut();
-    navigate("/login");
+    void navigate("/login");
   };
 
   const mainComposerRef = useRef<MessageComposerHandle | null>(null);
@@ -961,7 +961,6 @@ export function ChannelArea({
                         <input
                           type="text"
                           aria-label="Channel topic"
-                          autoFocus
                           value={topicDraft}
                           onChange={(e) => setTopicDraft(e.target.value)}
                           onKeyDown={(e) => {
@@ -1493,7 +1492,7 @@ export function ChannelArea({
                 onSendMessage={(...args) => {
                   handleSendMessage(...args);
                   // Sent: a page reload must not bring the quote back
-                  if (privateReplyDraft) navigate(".", { replace: true, state: null });
+                  if (privateReplyDraft) void navigate(".", { replace: true, state: null });
                 }}
                 onCreatePoll={async (input) => {
                   const res = await createPoll(workspaceId, channel.id, input);

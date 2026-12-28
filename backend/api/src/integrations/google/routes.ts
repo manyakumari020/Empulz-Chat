@@ -120,7 +120,11 @@ export async function handleUserGoogleCalendarCallback(
   deps: AppDependencies,
 ) {
   const query = (request.query ?? {}) as { code?: string; state?: string; error?: string };
-  const webOrigin = deps.config.WEB_ORIGIN.replace(/\/+$/, "");
+  let webOriginEnd = deps.config.WEB_ORIGIN.length;
+  while (webOriginEnd > 0 && deps.config.WEB_ORIGIN[webOriginEnd - 1] === "/") {
+    webOriginEnd -= 1;
+  }
+  const webOrigin = deps.config.WEB_ORIGIN.slice(0, webOriginEnd);
 
   if (query.error || !query.code || !query.state) {
     return reply.redirect(`${webOrigin}/settings?tab=integrations&google=error`);

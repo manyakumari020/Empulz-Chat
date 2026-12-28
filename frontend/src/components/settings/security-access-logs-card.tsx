@@ -75,7 +75,7 @@ export function SecurityAccessLogsCard() {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         const [sessRes, logsRes] = await Promise.all([
           apiClient<{ sessions: ActiveSessionItem[] }>("/users/me/sessions"),

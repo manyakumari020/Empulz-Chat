@@ -17,12 +17,43 @@ function parseScoreBound(bound: string | number): number {
   return Number(bound);
 }
 
-function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*/g, ".*")
-    .replace(/\?/g, ".");
-  return new RegExp(`^${escaped}$`);
+const LINE_TERMINATORS = new Set(["\n", "\r", "\u2028", "\u2029"]);
+
+function compileGlobMatcher(pattern: string): (value: string) => boolean {
+  const tokens = pattern.split("");
+  return (value) => {
+    let tokenIndex = 0;
+    let valueIndex = 0;
+    let lastStarIndex = -1;
+    let lastStarValueIndex = 0;
+
+    while (valueIndex < value.length) {
+      const token = tokens[tokenIndex];
+      const valueChar = value[valueIndex];
+      if (token === "*") {
+        lastStarIndex = tokenIndex;
+        tokenIndex += 1;
+        lastStarValueIndex = valueIndex;
+      } else if (token === "?" && !LINE_TERMINATORS.has(valueChar!)) {
+        tokenIndex += 1;
+        valueIndex += 1;
+      } else if (token === valueChar) {
+        tokenIndex += 1;
+        valueIndex += 1;
+      } else if (
+        lastStarIndex >= 0 &&
+        !LINE_TERMINATORS.has(value[lastStarValueIndex] ?? "")
+      ) {
+        tokenIndex = lastStarIndex + 1;
+        valueIndex = ++lastStarValueIndex;
+      } else {
+        return false;
+      }
+    }
+
+    while (tokens[tokenIndex] === "*") tokenIndex += 1;
+    return tokenIndex === tokens.length;
+  };
 }
 
 /**
@@ -60,7 +91,7 @@ export function createMemoryValkeyClient(): Redis {
     const emitter = new EventEmitter();
     emitter.setMaxListeners(0);
     const channels = new Set<string>();
-    const patterns = new Map<string, RegExp>();
+    const patterns = new Map<string, (value: string) => boolean>();
     let status: string = "ready";
 
     const onBusMessage = (channel: string, message: string) => {
@@ -68,8 +99,8 @@ export function createMemoryValkeyClient(): Redis {
       if (channels.has(channel)) {
         emitter.emit("message", channel, message);
       }
-      for (const [pattern, regex] of patterns.entries()) {
-        if (regex.test(channel)) {
+      for (const [pattern, matches] of patterns.entries()) {
+        if (matches(channel)) {
           emitter.emit("pmessage", pattern, channel, message);
         }
       }
@@ -173,13 +204,13 @@ export function createMemoryValkeyClient(): Redis {
         return Math.max(0, entry.expiresAt - Date.now());
       },
       async keys(pattern: string) {
-        const regex = globToRegExp(pattern);
+        const matches = compileGlobMatcher(pattern);
         const matched = new Set<string>();
         for (const key of strings.keys()) {
-          if (getValidString(key) && regex.test(key)) matched.add(key);
+          if (getValidString(key) && matches(key)) matched.add(key);
         }
         for (const key of zsets.keys()) {
-          if (getValidZSet(key) && regex.test(key)) matched.add(key);
+          if (getValidZSet(key) && matches(key)) matched.add(key);
         }
         return Array.from(matched);
       },
@@ -295,7 +326,7 @@ export function createMemoryValkeyClient(): Redis {
         return channels.size + patterns.size;
       },
       async psubscribe(...newPatterns: string[]) {
-        for (const p of newPatterns) patterns.set(p, globToRegExp(p));
+        for (const p of newPatterns) patterns.set(p, compileGlobMatcher(p));
         return channels.size + patterns.size;
       },
       async punsubscribe(...oldPatterns: string[]) {

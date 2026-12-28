@@ -111,7 +111,9 @@ export interface ProcessGitHubUnfurlDeps {
 }
 
 function stripTrailingPunctuation(raw: string): string {
-  return raw.replace(/[.,;:!?'"`]+$/, "");
+  let end = raw.length;
+  while (end > 0 && ".,;:!?'\u0022`".includes(raw[end - 1]!)) end -= 1;
+  return raw.slice(0, end);
 }
 
 /**
@@ -136,7 +138,9 @@ export function parseGitHubTargetUrl(rawUrl: string): GitHubTarget | null {
     return null;
   }
 
-  const segments = parsed.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
+  let pathEnd = parsed.pathname.length;
+  while (pathEnd > 0 && parsed.pathname[pathEnd - 1] === "/") pathEnd -= 1;
+  const segments = parsed.pathname.slice(0, pathEnd).split("/").filter(Boolean);
   if (segments.length < 2) {
     return null;
   }

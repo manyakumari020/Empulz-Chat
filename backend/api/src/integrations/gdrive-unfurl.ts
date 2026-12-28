@@ -73,7 +73,9 @@ interface UnfurlDbRow {
 }
 
 function stripTrailingPunctuation(raw: string): string {
-  return raw.replace(/[.,;:!?'"`]+$/, "");
+  let end = raw.length;
+  while (end > 0 && ".,;:!?'\u0022`".includes(raw[end - 1]!)) end -= 1;
+  return raw.slice(0, end);
 }
 
 function getKindMeta(docType: "file" | "document" | "spreadsheets" | "presentation"): {
@@ -286,19 +288,27 @@ function decodeBasicHtmlEntities(value: string): string {
 }
 
 function extractMetaContent(html: string, property: string): string | null {
-  const propPattern = new RegExp(
-    `<meta[^>]+(?:property|name)=["']${property}["'][^>]+content=["']([^"']+)["']`,
-    "i",
-  );
-  const match = propPattern.exec(html);
-  if (match?.[1]) return decodeBasicHtmlEntities(match[1].trim());
-
-  const revPattern = new RegExp(
-    `<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${property}["']`,
-    "i",
-  );
-  const revMatch = revPattern.exec(html);
-  return revMatch?.[1] ? decodeBasicHtmlEntities(revMatch[1].trim()) : null;
+  const lowerHtml = html.toLowerCase();
+  let offset = 0;
+  while (offset < html.length) {
+    const tagStart = lowerHtml.indexOf("<meta", offset);
+    if (tagStart < 0) return null;
+    const boundary = lowerHtml[tagStart + 5];
+    if (boundary && !/[\s/>]/.test(boundary)) {
+      offset = tagStart + 5;
+      continue;
+    }
+    const tagEnd = html.indexOf(">", tagStart + 5);
+    if (tagEnd < 0) return null;
+    const tag = html.slice(tagStart, tagEnd + 1);
+    const propertyMatch = /(?:property|name)=["']([^"']+)["']/i.exec(tag);
+    if (propertyMatch?.[1]?.toLowerCase() === property.toLowerCase()) {
+      const contentMatch = /\bcontent=["']([^"']+)["']/i.exec(tag);
+      if (contentMatch?.[1]) return decodeBasicHtmlEntities(contentMatch[1].trim());
+    }
+    offset = tagEnd + 1;
+  }
+  return null;
 }
 
 function extractHtmlTitle(html: string): string | null {
@@ -307,7 +317,7 @@ function extractHtmlTitle(html: string): string | null {
 }
 
 function cleanGoogleTitle(rawTitle: string): string {
-  return rawTitle.replace(/\s*-\s*Google\s+(Docs|Sheets|Slides|Drive)\s*$/i, "").trim();
+  return rawTitle.replace(/-\s*Google\s+(Docs|Sheets|Slides|Drive)\s*$/i, "").trim();
 }
 
 function toSafeHttpsUrl(raw: string | undefined | null): string | null {

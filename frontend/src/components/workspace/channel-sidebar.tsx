@@ -11,6 +11,7 @@ import {
   Lock,
   LogOut,
   Megaphone,
+  MessageSquarePlus,
   Plus,
   Search,
   Settings,
@@ -103,6 +104,7 @@ export function ChannelSidebar({
   const [createCategoryId, setCreateCategoryId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [browseOpen, setBrowseOpen] = useState(false);
+  const [dmOpen, setDmOpen] = useState(false);
   const [roleRequestOpen, setRoleRequestOpen] = useState(false);
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [roleReason, setRoleReason] = useState("");
@@ -245,7 +247,7 @@ export function ChannelSidebar({
   const handleLogout = async () => {
     setWorkspaceDropdownOpen(false);
     await signOut();
-    navigate("/login");
+    void navigate("/login");
   };
 
   const handleCreateChannelSubmit = async (e: React.FormEvent) => {
@@ -281,7 +283,7 @@ export function ChannelSidebar({
       setCreateCategoryId(null);
       setCreateOpen(false);
       setMainNavFilter("channel");
-      navigate(`/w/${workspace.id}/c/${created.id}`);
+      void navigate(`/w/${workspace.id}/c/${created.id}`);
     } catch (err) {
       if (err instanceof ApiError && err.statusCode === 409) {
         setChanError("A channel with this name already exists");
@@ -301,7 +303,7 @@ export function ChannelSidebar({
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.channels(workspace.id) });
       setBrowseOpen(false);
       setMainNavFilter("channel");
-      navigate(`/w/${workspace.id}/c/${channelId}`);
+      void navigate(`/w/${workspace.id}/c/${channelId}`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not join channel", "error");
     } finally {
@@ -315,8 +317,10 @@ export function ChannelSidebar({
     try {
       const dm = await createOrGetDm(workspace.id, userId);
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.channels(workspace.id) });
+      setDmOpen(false);
       setMainNavFilter("channel");
-      navigate(`/w/${workspace.id}/c/${dm.id}`);
+      void navigate(`/w/${workspace.id}/c/${dm.id}`);
+      onCloseMobile?.();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not start direct message", "error");
     } finally {
@@ -398,7 +402,10 @@ export function ChannelSidebar({
       <Link
         key={dm.id}
         to={`/w/${workspace.id}/c/${dm.id}`}
-        onClick={() => setMainNavFilter("channel")}
+        onClick={() => {
+          setMainNavFilter("channel");
+          onCloseMobile?.();
+        }}
         aria-current={isActive ? "page" : undefined}
         className={className}
       >
@@ -429,7 +436,7 @@ export function ChannelSidebar({
       members={membersQuery.data ?? []}
       onSelectChannel={(targetChannelId) => {
         setMainNavFilter("channel");
-        navigate(`/w/${workspace.id}/c/${targetChannelId}`);
+        void navigate(`/w/${workspace.id}/c/${targetChannelId}`);
       }}
     />
   );
@@ -529,7 +536,7 @@ export function ChannelSidebar({
               role="menuitem"
               onClick={() => {
                 setWorkspaceDropdownOpen(false);
-                navigate(`/w/${workspace.id}/settings`);
+                void navigate(`/w/${workspace.id}/settings`);
               }}
               className="w-full flex items-center gap-2 px-3 py-2 rounded-[var(--radius-row)] hover:bg-[var(--bg-hover)] text-text text-left cursor-pointer"
             >
@@ -541,7 +548,7 @@ export function ChannelSidebar({
               role="menuitem"
               onClick={() => {
                 setWorkspaceDropdownOpen(false);
-                navigate(`/w/${workspace.id}/settings`);
+                void navigate(`/w/${workspace.id}/settings`);
               }}
               className="w-full flex items-center gap-2 px-3 py-2 rounded-[var(--radius-row)] hover:bg-[var(--bg-hover)] text-text text-left cursor-pointer"
             >
@@ -605,21 +612,30 @@ export function ChannelSidebar({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 text-[11px] text-muted">
               <Link
                 to="/status"
-                onClick={() => setWorkspaceDropdownOpen(false)}
+                onClick={() => {
+                  setWorkspaceDropdownOpen(false);
+                  onCloseMobile?.();
+                }}
                 className="hover:text-text transition-colors"
               >
                 System Status
               </Link>
               <Link
                 to="/termsofconditions"
-                onClick={() => setWorkspaceDropdownOpen(false)}
+                onClick={() => {
+                  setWorkspaceDropdownOpen(false);
+                  onCloseMobile?.();
+                }}
                 className="hover:text-text transition-colors"
               >
                 Terms
               </Link>
               <Link
                 to="/privacypolicy"
-                onClick={() => setWorkspaceDropdownOpen(false)}
+                onClick={() => {
+                  setWorkspaceDropdownOpen(false);
+                  onCloseMobile?.();
+                }}
                 className="hover:text-text transition-colors"
               >
                 Privacy
@@ -761,7 +777,10 @@ export function ChannelSidebar({
                   <Link
                     key={ch.id}
                     to={`/w/${workspace.id}/c/${ch.id}`}
-                    onClick={() => setMainNavFilter("channel")}
+                    onClick={() => {
+                      setMainNavFilter("channel");
+                      onCloseMobile?.();
+                    }}
                     aria-current={isActive ? "page" : undefined}
                     className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[var(--radius-row)] border border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
                       isChannelArchived ? "opacity-65 " : ""
@@ -999,25 +1018,35 @@ export function ChannelSidebar({
                     </span>
                   )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setGroupDmOpen(true)}
-                  aria-label="New group message"
-                  title="New group message"
-                  className="p-1 rounded hover:bg-[var(--bg-hover)] text-muted hover:text-text opacity-80 group-hover/members:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setGroupDmOpen(true)}
+                    aria-label="New group message"
+                    title="New group message"
+                    className="p-1 rounded hover:bg-[var(--bg-hover)] text-muted hover:text-text opacity-80 group-hover/members:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDmOpen(true)}
+                    aria-label="New message"
+                    title="New direct message"
+                    className="p-1 rounded hover:bg-[var(--bg-hover)] text-muted hover:text-text opacity-0 group-hover/members:opacity-100 pointer-coarse:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
+                  >
+                    <MessageSquarePlus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
               {membersExpanded && (
                 <div className="space-y-0.5 text-[13px]">
-                  {membersQuery.isLoading && (
+                  {membersQuery.isLoading ? (
                     <p role="status" className="px-2.5 py-1.5 text-xs text-muted">
                       Loading members...
                     </p>
-                  )}
-                  {membersQuery.isError && (
+                  ) : membersQuery.isError ? (
                     <div className="px-2.5 py-1.5 space-y-2">
                       <p role="alert" className="text-xs text-danger">
                         Failed to load members.
@@ -1026,9 +1055,12 @@ export function ChannelSidebar({
                         Retry
                       </Button>
                     </div>
-                  )}
-                  {sortedMembers.map((member) =>
-                    renderChatRow(dmByMemberId.get(member.id), member),
+                  ) : sortedMembers.length === 0 && otherDms.length === 0 ? (
+                    <p className="px-2.5 py-1.5 text-xs text-muted">No direct messages yet.</p>
+                  ) : (
+                    sortedMembers.map((member) =>
+                      renderChatRow(dmByMemberId.get(member.id), member),
+                    )
                   )}
                   {otherDms.map((dm) => renderChatRow(dm))}
                 </div>
@@ -1207,6 +1239,58 @@ export function ChannelSidebar({
         }}
       />
 
+      <Dialog open={dmOpen} onOpenChange={setDmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New message</DialogTitle>
+            <DialogDescription>
+              Select a member of {workspace.name} to open a direct message.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2 max-h-72 overflow-y-auto">
+            {membersQuery.isLoading ? (
+              <div role="status" className="text-xs text-muted py-4 text-center">
+                Loading members...
+              </div>
+            ) : membersQuery.isError ? (
+              <div className="text-center py-4 space-y-2">
+                <p role="alert" className="text-xs text-danger">
+                  Failed to load members.
+                </p>
+                <Button size="sm" variant="outline" onClick={() => membersQuery.refetch()}>
+                  Retry
+                </Button>
+              </div>
+            ) : (membersQuery.data ?? []).length === 0 ? (
+              <p className="text-sm text-muted py-4 text-center">No members found.</p>
+            ) : (
+              (membersQuery.data ?? []).map((member) => (
+                <button
+                  key={member.id}
+                  type="button"
+                  onClick={() => void handleStartDm(member.id)}
+                  disabled={creatingDmUserId === member.id}
+                  className="w-full flex items-center justify-between p-3 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-background hover:border-primary/50 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-text truncate">
+                      {member.displayName}
+                    </div>
+                    {member.email && (
+                      <div className="text-xs text-muted truncate">{member.email}</div>
+                    )}
+                  </div>
+                  <span className="text-xs font-medium text-primary shrink-0">
+                    {creatingDmUserId === member.id ? "Opening..." : "Message"}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Sidebar Footer: Status + Visual Audio Placeholders + Profile Settings */}
       {currentUser && (
         <div className="p-2 shrink-0">
@@ -1263,6 +1347,7 @@ export function ChannelSidebar({
               <LightsSwitch />
               <Link
                 to="/settings/profile"
+                onClick={onCloseMobile}
                 aria-label="Profile and session settings"
                 title="Settings"
                 className="h-9 w-9 rounded-full text-[var(--text-secondary)] hover:text-text hover:bg-[var(--bg-hover)] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring shrink-0"
